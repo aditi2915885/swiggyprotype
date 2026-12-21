@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Swiggy Campus Mode</title>
+<meta name="claude:search" content="Interactive phone prototype of Swiggy Campus Mode: hostel-gate batch drops (SquadDrop), pre-dispatch FreshShield checks with proof-snap refunds, and Scenes event passes on the order-tracking screen. Includes a live unit-economics calculator and a log of simulated Swiggy MCP calls. Built for a student case competition.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: page header, then a phone on the left and a judge panel (walkthrough, economics, MCP log) on the right. */
+:root{
+  --bg:#FFF8F3; --panel:#FFFFFF; --ink:#1D1A17; --muted:#6D635B; --line:#EBDFD5;
+  --accent:#FC5200; --accent-ink:#FFFFFF; --soft:#FFEDE2; --good:#0E7C66; --good-soft:#E3F4EF;
+  --crit:#C62A1E; --crit-soft:#FDECEA; --bezel:#1D1A17; --phone:#FFFFFF; --chip:#F5ECE4;
+  --font-display:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;
+  --font-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#15120F; --panel:#1F1B17; --ink:#F7F0EA; --muted:#AEA298; --line:#352F29;
+    --accent:#FF6A26; --accent-ink:#1A0E06; --soft:#33201A; --good:#41CBA9; --good-soft:#12302A;
+    --crit:#FF7A6E; --crit-soft:#3A1D1A; --bezel:#070605; --phone:#1A1714; --chip:#2A2520; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15120F; --panel:#1F1B17; --ink:#F7F0EA; --muted:#AEA298; --line:#352F29;
+  --accent:#FF6A26; --accent-ink:#1A0E06; --soft:#33201A; --good:#41CBA9; --good-soft:#12302A;
+  --crit:#FF7A6E; --crit-soft:#3A1D1A; --bezel:#070605; --phone:#1A1714; --chip:#2A2520; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--font-body);
+  padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance}
+.wrap{max-width:1180px;margin:0 auto}
+header.top{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:20px}
+header.top h1{font-size:clamp(26px,4vw,38px);font-weight:800;letter-spacing:-.02em;line-height:1.05}
+header.top h1 span{color:var(--accent)}
+.team{font-size:13px;color:var(--muted);text-align:right}
+.team b{color:var(--ink);font-weight:600}
+.stage{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;align-items:start}
+@media(min-width:940px){.stage{grid-template-columns:minmax(360px,400px) minmax(0,1fr)}}
+.phonecol{display:flex;flex-direction:column;gap:12px;align-items:center;min-width:0}
+.phone{position:relative;width:100%;max-width:400px;height:790px;background:var(--phone);border:10px solid var(--bezel);border-radius:42px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 18px 40px -18px rgba(0,0,0,.45)}
+.status{display:flex;justify-content:space-between;padding:12px 22px 6px;font-size:12px;font-weight:600;flex:none}
+.screens{flex:1;overflow-y:auto;overflow-x:hidden;min-height:0}
+.screen{padding:6px 16px 20px;display:none;flex-direction:column;gap:14px}
+.screen.active{display:flex}
+.tabbar{flex:none;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--phone)}
+.tabbar button{background:none;border:0;padding:10px 4px 12px;font-size:12px;font-weight:600;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
+.tabbar button[aria-current="page"]{color:var(--accent)}
+.tabbar svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.toast{position:absolute;left:16px;right:16px;bottom:74px;background:var(--bezel);color:#fff;padding:10px 14px;border-radius:12px;font-size:13px;opacity:0;transform:translateY(8px);transition:.25s;pointer-events:none}
+.toast.show{opacity:1;transform:none}
+.caption{min-height:44px;width:100%;max-width:400px;font-size:13px;color:var(--muted);text-align:center}
+.caption b{color:var(--ink)}
+.h-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.h-row h2{font-size:22px;font-weight:800;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:13px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+select{font:inherit;background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:7px 10px;max-width:100%}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+.card.soft{background:var(--soft);border-color:transparent}
+.timer{display:flex;align-items:baseline;gap:8px}
+.timer .t{font:800 30px/1 var(--font-display);font-variant-numeric:tabular-nums}
+.meter{display:flex;gap:8px;margin:10px 0 6px}
+.slot{flex:1;height:44px;border-radius:12px;border:2px dashed var(--line);display:grid;place-items:center;font-weight:700;font-size:13px;color:var(--muted)}
+.slot.on{border:2px solid var(--accent);background:var(--soft);color:var(--ink)}
+.slot.you{background:var(--accent);color:var(--accent-ink);animation:pop .35s}
+@keyframes pop{from{transform:scale(.7)}to{transform:scale(1)}}
+.unlock{display:flex;gap:10px;align-items:center;border-radius:14px;padding:12px;background:var(--good-soft);color:var(--good);font-weight:600;font-size:13px}
+.unlock.locked{background:var(--chip);color:var(--muted)}
+.btn{border:0;border-radius:14px;background:var(--accent);color:var(--accent-ink);padding:13px 16px;font-weight:700;font-size:15px;width:100%}
+.btn.ghost{background:var(--chip);color:var(--ink)}
+.btn.sm{width:auto;padding:7px 12px;font-size:12px;border-radius:10px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.rest{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:11px}
+.rest[aria-pressed="true"]{border-color:var(--accent);background:var(--soft)}
+.rest .dot{width:42px;height:42px;border-radius:12px;background:var(--chip);display:grid;place-items:center;font:800 16px var(--font-display);color:var(--accent);flex:none}
+.rest .grow{flex:1;min-width:0}
+.rest b{display:block;font-size:14px}
+.tag{font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--good-soft);color:var(--good);white-space:nowrap}
+.tag.warn{background:var(--chip);color:var(--muted)}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.row + .row{margin-top:8px}
+.stepper{display:flex;align-items:center;gap:8px}
+.stepper button{width:28px;height:28px;border-radius:9px;border:1px solid var(--line);background:var(--chip);font-weight:700}
+.shelf{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.prod{border:1.5px solid var(--line);border-radius:12px;padding:10px;background:var(--panel);text-align:left;display:flex;flex-direction:column;gap:2px}
+.prod[aria-pressed="true"]{border-color:var(--good);background:var(--good-soft)}
+.prod b{font-size:13px}
+.prod small{color:var(--muted)}
+.bill .row span:last-child{font-variant-numeric:tabular-nums}
+.bill s{color:var(--muted);margin-right:6px}
+.bill .total{font-weight:700;font-size:15px;border-top:1px dashed var(--line);padding-top:8px;margin-top:10px}
+.stages{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.stages li{display:flex;gap:10px;align-items:center;color:var(--muted)}
+.stages li i{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);flex:none}
+.stages li.done{color:var(--ink)}
+.stages li.done i{background:var(--good);border-color:var(--good)}
+.stages li.now{color:var(--ink);font-weight:700}
+.stages li.now i{border-color:var(--accent);background:var(--soft)}
+.shield{display:flex;gap:10px;align-items:flex-start}
+.shield svg{width:30px;height:30px;flex:none;stroke:var(--good);fill:none;stroke-width:1.8}
+details.scenes{border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
+details.scenes summary{padding:13px 14px;font-weight:700;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details.scenes summary::-webkit-details-marker{display:none}
+details.scenes[open] summary{border-bottom:1px solid var(--line)}
+.event{padding:11px 14px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.event + .event{border-top:1px solid var(--line)}
+.event b{display:block;font-size:13px}
+.drop{border:2px dashed var(--line);border-radius:16px;padding:18px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+.drop input{max-width:100%;font-size:12px}
+.result{border-radius:14px;padding:12px;font-size:13px}
+.result.ok{background:var(--good-soft);color:var(--good)}
+.result.no{background:var(--crit-soft);color:var(--crit)}
+.result code{font-weight:700}
+.empty{text-align:center;color:var(--muted);padding:26px 10px;display:flex;flex-direction:column;gap:12px;align-items:center}
+ul.plain{margin:6px 0 0;padding-left:18px}
+/* Judge panel */
+.panel{display:flex;flex-direction:column;gap:20px;min-width:0}
+.sec{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;min-width:0}
+.sec h2{font-size:19px;font-weight:800;margin-bottom:4px}
+.sec p.lead{margin:0 0 12px;color:var(--muted);font-size:13px}
+.walk{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));margin-bottom:12px}
+.walk button{border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px;text-align:left}
+.walk button[aria-current="step"]{border-color:var(--accent);background:var(--soft)}
+.walk b{display:block;font-size:13px}
+.walk small{color:var(--muted);font-size:12px}
+.ctl{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-bottom:12px}
+.ctl label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
+.ctl input[type=range]{width:100%;accent-color:var(--accent)}
+.kpis{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-bottom:12px}
+.kpi{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kpi b{display:block;font:800 22px/1.1 var(--font-display);font-variant-numeric:tabular-nums}
+.kpi small{color:var(--muted);font-size:12px}
+.kpi.good b{color:var(--good)}
+.chartbox{overflow-x:auto}
+svg.chart{width:100%;max-width:560px;min-width:300px;height:auto;display:block;margin:0 auto}
+svg.chart text{fill:var(--muted);font:11px var(--font-body)}
+svg.chart text.sel{fill:var(--accent);font-weight:700}
+svg.chart .bar{fill:var(--line)}
+svg.chart .bar.sel{fill:var(--accent)}
+svg.chart line{stroke:var(--line)}
+.note{font-size:12px;color:var(--muted);margin:10px 0 0}
+.log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto}
+.log li{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:12px}
+.log code{font:600 12px ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.log .k{font-size:10px;font-weight:700;border-radius:999px;padding:2px 7px;background:var(--good-soft);color:var(--good)}
+.log .k.new{background:var(--soft);color:var(--accent)}
+.log .ms{color:var(--muted);font-variant-numeric:tabular-nums}
+.demo{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Swiggy Campus Mode: <span>Batch. Shield. Scenes.</span></h1>
+      <div class="sub">Clickable prototype for Swiggy Food for Thought 2.0. All data is sample data.</div>
+    </div>
+    <div class="team"><b>Team 83</b> · BIT Mesra, Ranchi<br>Aditi Singh &amp; Vaibhavi Sinha</div>
+  </header>
+
+  <div class="stage">
+    <div class="phonecol">
+      <div class="phone" id="phone" aria-label="Swiggy Campus Mode phone prototype">
+        <div class="status"><span>8:04 PM</span><span>Swiggy · Campus Mode</span></div>
+        <div class="screens" id="screens">
+          <section class="screen" id="s-lobby" aria-label="SquadDrop lobby"></section>
+          <section class="screen" id="s-cart" aria-label="Checkout"></section>
+          <section class="screen" id="s-track" aria-label="Order tracking"></section>
+          <section class="screen" id="s-snap" aria-label="Proof-snap refund"></section>
+          <section class="screen" id="s-pass" aria-label="Campus Flex Pass"></section>
+        </div>
+        <nav class="tabbar" id="tabbar" aria-label="Prototype sections">
+          <button data-go="lobby"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5M15 14.5c2.7 0 6 1 6 4.5"/></svg>Drop</button>
+          <button data-go="cart"><svg viewBox="0 0 24 24"><path d="M4 5h2l2 10h9l2-7H7"/><circle cx="10" cy="19" r="1.3"/><circle cx="17" cy="19" r="1.3"/></svg>Cart</button>
+          <button data-go="track"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>Track</button>
+          <button data-go="pass"><svg viewBox="0 0 24 24"><path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/></svg>Pass</button>
+        </nav>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      </div>
+      <div class="caption" id="caption">Tap through the phone, or press <b>Play 60-second demo</b>.</div>
+    </div>
+
+    <div class="panel">
+      <section class="sec">
+        <h2>Walkthrough</h2>
+        <p class="lead">The five moments from the business case. Jump to any one, or let the demo play them in order for the video.</p>
+        <div class="walk" id="walk"></div>
+        <div class="demo">
+          <button class="btn sm" id="demoBtn" type="button">Play 60-second demo</button>
+          <button class="btn sm ghost" id="resetBtn" type="button">Reset</button>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h2>Unit economics</h2>
+        <p class="lead">Delivery cost per order falls as more hostel orders share one rider trip. Move the sliders.</p>
+        <div class="ctl">
+          <label for="batch"><span>Orders per batch: <b id="batchOut">5</b></span>
+            <input id="batch" type="range" min="1" max="8" step="1" value="5"></label>
+          <label for="attach"><span>Instamart add-on attach rate: <b id="attachOut">8%</b></span>
+            <input id="attach" type="range" min="0" max="20" step="1" value="8"></label>
+        </div>
+        <div class="kpis" id="kpis"></div>
+        <div class="chartbox"><svg class="chart" id="chart" viewBox="0 0 340 160" role="img" aria-label="Delivery cost per order by batch size"></svg></div>
+        <p class="note">Model: cost per order = ₹7.5 fixed + ₹47.5 ÷ orders in batch. It gives ₹55 for a solo order and ₹17 at five, the two figures in the business case. Add-on revenue = ₹60 × attach rate.</p>
+      </section>
+
+      <section class="sec">
+        <h2>Swiggy MCP calls</h2>
+        <p class="lead">Every screen asks one adapter for data. Green calls map to existing food and Instamart tools. Orange calls are the new Campus Mode services we propose Swiggy builds.</p>
+        <ul class="log" id="log"><li><span class="k">idle</span><code>waiting for the first call</code><span class="ms"></span></li></ul>
+        <p class="note" id="mcpNote"></p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const SOLO = 55, FIXED = 7.5, VAR = 47.5, ADDON = 60;
+const cost = n => FIXED + VAR / n;
+const money = n => '₹' + (Math.round(n * 10) / 10).toString().replace(/\.0$/, '');
+
+/* ---------- Swiggy MCP adapter ----------
+   Mock mode returns sample data. To go live, set window.SWIGGY_MCP_URL (a JSON-RPC endpoint or
+   your own proxy) before this script runs, and map the tool names below to the real ones. */
+const KIND = { 'food.search_restaurants': 'existing', 'instamart.search_products': 'existing', 'order.track': 'existing',
+  'campus.join_batch': 'new', 'freshshield.verify': 'new', 'freshshield.proof_refund': 'new', 'scenes.list_events': 'new' };
+const MOCK = {
+  'food.search_restaurants': a => [
+    { id: 'r1', name: 'Tandoor Tales', cuisine: 'North Indian · Rolls', km: 0.9, items: [{ id: 'i1', name: 'Paneer tikka roll', price: 149 }, { id: 'i2', name: 'Veg biryani', price: 189 }] },
+    { id: 'r2', name: 'Rolls & Bowls', cuisine: 'Street food', km: 1.2, items: [{ id: 'i3', name: 'Egg kathi roll', price: 129 }, { id: 'i4', name: 'Chilli paneer bowl', price: 169 }] },
+    { id: 'r3', name: 'South Spice Kitchen', cuisine: 'South Indian', km: 2.8, items: [{ id: 'i5', name: 'Masala dosa', price: 119 }, { id: 'i6', name: 'Idli sambar combo', price: 99 }] },
+    { id: 'r4', name: 'Wok Street', cuisine: 'Indo-Chinese', km: 3.2, items: [{ id: 'i7', name: 'Veg hakka noodles', price: 159 }, { id: 'i8', name: 'Veg manchurian', price: 149 }] }
+  ].filter(r => r.km <= a.radius_km),
+  'instamart.search_products': () => [
+    { id: 'p1', name: 'Curd cup 200 g', price: 40, perishable: true }, { id: 'p2', name: 'Cut fruit bowl', price: 60, perishable: true },
+    { id: 'p3', name: 'Water 1 L', price: 20, perishable: false }, { id: 'p4', name: 'Instant noodles', price: 15, perishable: false }],
+  'campus.join_batch': () => ({ members: 5, window_open: true }),
+  'freshshield.verify': a => ({ expiry_ok: true, quality_ok: true, items: a.items }),
+  'order.track': a => ({ stage: a.stage }),
+  'scenes.list_events': () => [
+    { id: 'e1', title: 'Open mic night', when: 'Tonight 9:30 PM', where: 'Auditorium lawn' },
+    { id: 'e2', title: 'Squad quiz with Dineout table', when: 'Fri 7:00 PM', where: 'Table for 4' },
+    { id: 'e3', title: 'Match screening', when: 'Sat 6:00 PM', where: 'Hostel lawn' }],
+  'freshshield.proof_refund': () => ({ code: 'SORRY49', credit: 49 })
+};
+const MCP = {
+  live: !!window.SWIGGY_MCP_URL,
+  async call(tool, args) {
+    const t0 = performance.now(); let result, status = 'mock';
+    if (this.live) {
+      try {
+        const r = await fetch(window.SWIGGY_MCP_URL, { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, window.SWIGGY_MCP_HEADERS || {}),
+          body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: 'tools/call', params: { name: tool, arguments: args } }) });
+        result = (await r.json()).result; status = 'live';
+      } catch (e) { result = MOCK[tool](args); status = 'fallback'; }
+    } else { await sleep(90 + Math.random() * 140); result = MOCK[tool](args); }
+    logCall(tool, args, Math.round(performance.now() - t0), status);
+    return result;
+  }
+};
+function logCall(tool, args, ms, status) {
+  const ul = $('#log'); if (ul.firstElementChild && ul.firstElementChild.querySelector('.k') && ul.firstElementChild.textContent.includes('waiting')) ul.innerHTML = '';
+  const li = document.createElement('li'); const isNew = KIND[tool] === 'new';
+  const brief = Object.entries(args || {}).map(([k, v]) => k + '=' + (Array.isArray(v) ? v.length : v)).join(', ');
+  li.innerHTML = `<span class="k ${isNew ? 'new' : ''}">${isNew ? 'proposed' : 'existing'}</span><code>${tool}(${brief})</code><span class="ms">${ms} ms · ${status}</span>`;
+  ul.prepend(li); while (ul.children.length > 12) ul.lastElementChild.remove();
+}
+$('#mcpNote').textContent = MCP.live ? 'Live mode: requests go to your configured MCP endpoint and fall back to sample data on error.'
+  : 'Mock mode: responses are sample data. Tool names are placeholders to map onto the real Swiggy MCP tools.';
+
+/* ---------- State ---------- */
+const WINDOWS = [{ id: 'lunch', label: 'Lunch', time: '1:15 PM' }, { id: 'dinner', label: 'Dinner', time: '8:30 PM' }, { id: 'exam', label: 'Exam night', time: '11:45 PM' }];
+const GATES = ['North gate · Hostels 1 to 3', 'Main gate · Hostels 4 to 6', 'Library gate'];
+const STAGES = ['Order confirmed', 'FreshShield check', 'Picked up at restaurant', 'Batched at your gate', 'Delivered'];
+const fresh = () => ({ screen: 'lobby', gate: 0, win: 'dinner', members: 4, joined: false, pass: true, secs: 872, restaurants: [], rest: 'r1', qty: { i1: 1 },
+  products: [], addons: [], ordered: false, stage: 0, events: [], saved: [], scenesOpen: false, refunds: 0, hashes: [], snap: null });
+let S = fresh();
+let stageTimer = null, tickTimer = null, demoTimers = [], demoOn = false;
+
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2200); }
+const caption = (h, t) => { $('#caption').innerHTML = `<b>${h}</b> ${t || ''}`; };
+const rest = () => S.restaurants.find(r => r.id === S.rest) || S.restaurants[0];
+const full = () => S.members >= 5;
+
+/* ---------- Screens ---------- */
+const R = {};
+R.lobby = () => {
+  const names = ['A', 'R', 'M', 'K'];
+  const slots = [...Array(5)].map((_, i) => { const on = i < S.members, you = S.joined && i === 4; return `<span class="slot ${on ? 'on' : ''} ${you ? 'you' : ''}">${on ? (you ? 'You' : names[i]) : ''}</span>`; }).join('');
+  const w = WINDOWS.find(x => x.id === S.win);
+  const list = S.restaurants.map(r => `<button class="rest" data-act="rest" data-id="${r.id}" aria-pressed="${r.id === S.rest}"><span class="dot">${r.name[0]}</span><span class="grow"><b>${r.name}</b><span class="sub">${r.cuisine} · ${r.km} km</span></span>${r.km > 1.5 ? '<span class="tag">Unlocked by batch</span>' : ''}</button>`).join('');
+  return `<div class="h-row"><h2>SquadDrop</h2><select id="gate" aria-label="Hostel gate">${GATES.map((g, i) => `<option value="${i}" ${i === S.gate ? 'selected' : ''}>${g}</option>`).join('')}</select></div>
+  <div class="chips" role="group" aria-label="Drop window">${WINDOWS.map(x => `<button class="chip" data-act="win" data-id="${x.id}" aria-pressed="${x.id === S.win}">${x.label} ${x.time}</button>`).join('')}</div>
+  <div class="card soft"><div class="timer"><span class="t" id="cd">${fmtT(S.secs)}</span><span class="sub">until the ${w.label.toLowerCase()} window closes</span></div>
+    <div class="meter" aria-label="${S.members} of 5 joined">${slots}</div>
+    <div class="sub">${S.members} of 5 joined at your gate${full() ? '' : '. One more unlocks the fee waiver and a squad freebie.'}</div></div>
+  <div class="unlock ${full() ? '' : 'locked'}">${full() ? 'Unlocked: ₹0 delivery, ₹0 convenience fee, squad freebie (capped per student), farther restaurants.' : 'Locked at 4 of 5: join to waive fees and reach restaurants up to 3.5 km away.'}</div>
+  ${S.joined ? '<button class="btn" data-go="cart">Pick food and add Instamart</button>' : '<button class="btn" data-act="join">Join drop</button>'}
+  <div class="sub">Restaurants for this gate</div>${list || '<div class="sub">Loading from Swiggy…</div>'}`;
+};
+R.cart = () => {
+  const r = rest(); if (!r) return '<div class="empty">Loading…</div>';
+  const items = r.items.map(it => `<div class="row"><div><b>${it.name}</b><div class="sub">${money(it.price)}</div></div><div class="stepper"><button data-act="dec" data-id="${it.id}" aria-label="Remove one ${it.name}">−</button><span>${S.qty[it.id] || 0}</span><button data-act="inc" data-id="${it.id}" aria-label="Add one ${it.name}">+</button></div></div>`).join('');
+  const shelf = S.products.map(p => `<button class="prod" data-act="addon" data-id="${p.id}" aria-pressed="${S.addons.includes(p.id)}"><b>${p.name}</b><small>${money(p.price)}${p.perishable ? ' · FreshShield checked' : ''}</small><small>${S.addons.includes(p.id) ? 'Added to same bag' : '+ Add, ₹0 extra fee'}</small></button>`).join('');
+  const b = bill();
+  const lines = b.lines.map(l => `<div class="row"><span>${l[0]}</span><span>${l[2] != null ? `<s>${money(l[2])}</s>` : ''}${money(l[1])}</span></div>`).join('');
+  return `<div class="h-row"><h2>Checkout</h2><span class="tag ${full() ? '' : 'warn'}">${full() ? 'Batch full 5/5' : 'Batch 4/5'}</span></div>
+  <div class="card"><b>${r.name}</b><div class="sub">${r.cuisine} · ${r.km} km · drop at ${GATES[S.gate].split(' · ')[0].toLowerCase()}</div><div style="margin-top:10px">${items}</div></div>
+  <div class="card soft"><b>Same Delivery</b><div class="sub">From campus Instamart, same rider, same bag. Max 2 items.</div><div class="shelf" style="margin-top:10px">${shelf}</div></div>
+  <div class="card bill">${lines}<div class="row total"><span>To pay</span><span>${money(b.total)}</span></div>${b.saved > 0 ? `<div class="sub" style="margin-top:6px;color:var(--good)">You skip ${money(b.saved)} of fees on this drop.</div>` : ''}</div>
+  ${full() ? '' : '<button class="btn ghost" data-act="join">Join the drop to waive fees</button>'}
+  <button class="btn" data-act="order" ${b.items === 0 ? 'disabled' : ''}>Place order · ${money(b.total)}</button>`;
+};
+R.track = () => {
+  if (!S.ordered) return `<div class="empty"><b>No active order</b><span>Place an order from the cart to see FreshShield and Scenes on the tracking screen.</span><button class="btn sm" data-go="cart">Go to cart</button></div>`;
+  const eta = Math.max(0, (4 - S.stage) * 5 + (S.stage < 4 ? 3 : 0));
+  const per = [...S.addons.map(id => S.products.find(p => p.id === id)).filter(p => p && p.perishable).map(p => p.name), rest().items.find(i => S.qty[i.id])?.name].filter(Boolean);
+  const time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const ev = S.events.map(e => `<div class="event"><div><b>${e.title}</b><span class="sub">${e.when} · ${e.where}</span></div>${S.saved.includes(e.id) ? '<span class="tag">Pass saved</span>' : (S.pass ? `<button class="btn sm" data-act="save" data-id="${e.id}">Get free pass</button>` : '<button class="btn sm ghost" data-go="pass">Needs Flex Pass</button>')}</div>`).join('');
+  return `<div class="h-row"><h2>${S.stage === 4 ? 'Delivered' : eta + ' min away'}</h2><span class="tag">Batched with ${S.members - 1} others</span></div>
+  <div class="card"><ul class="stages">${STAGES.map((s, i) => `<li class="${i < S.stage ? 'done' : i === S.stage ? 'now' : ''}"><i></i>${s}</li>`).join('')}</ul></div>
+  <div class="card shield"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><div><b>FreshShield: verified before dispatch</b><div class="sub">Expiry and quality confirmed at ${time}: ${per.join(', ') || 'nothing perishable in this bag'}.</div></div></div>
+  <details class="scenes" id="scenes" ${S.scenesOpen ? 'open' : ''}><summary>Scenes: tonight on campus <span class="tag">${S.events.length} passes</span></summary>${ev}</details>
+  <button class="btn ghost" data-go="snap">Something wrong? Proof-snap refund</button>`;
+};
+R.snap = () => {
+  const res = S.snap;
+  return `<div class="h-row"><h2>Proof-snap refund</h2></div>
+  <div class="sub">Snap the problem. No chatbot, no waiting. The photo is hashed so the same picture cannot be used twice, and refunds are capped at 2 a month (${S.refunds} used).</div>
+  <div class="drop"><b>Add a photo of the item</b><input id="file" type="file" accept="image/*" capture="environment" aria-label="Photo of the problem item"><span class="sub">or</span><button class="btn sm ghost" data-act="sample">Use a sample photo</button></div>
+  ${res ? `<div class="result ${res.ok ? 'ok' : 'no'}">${res.msg}</div>` : ''}
+  <button class="btn ghost" data-go="track">Back to tracking</button>`;
+};
+R.pass = () => `<div class="h-row"><h2>Campus Flex Pass</h2><span class="tag ${S.pass ? '' : 'warn'}">${S.pass ? 'Active' : 'Not active'}</span></div>
+  <div class="card soft"><div class="timer"><span class="t">₹49</span><span class="sub">per month</span></div>
+  <ul class="plain"><li>Free batch drops, no delivery or convenience fee</li><li>Scenes passes shown on the tracking screen</li><li>Squad Dineout table offers</li></ul></div>
+  <button class="btn ${S.pass ? 'ghost' : ''}" data-act="pass">${S.pass ? 'Cancel pass' : 'Activate for ₹49 a month'}</button>
+  <div class="sub">Without the pass, a full batch still costs a ₹15 sample drop fee and Scenes passes stay locked.</div>`;
+
+function bill() {
+  const r = rest(); const items = r ? r.items.reduce((s, it) => s + (S.qty[it.id] || 0) * it.price, 0) : 0;
+  const add = S.addons.reduce((s, id) => s + (S.products.find(p => p.id === id)?.price || 0), 0);
+  const lines = [['Items', items], ['Instamart add-ons, same bag', add]];
+  if (full()) { if (S.pass) { lines.push(['Delivery fee', 0, 35], ['Convenience fee', 0, 7]); } else lines.push(['Batch drop fee', 15]); } else lines.push(['Delivery fee', 35], ['Convenience fee', 7]);
+  const fees = lines.slice(2).reduce((s, l) => s + l[1], 0);
+  return { lines, items, total: items + add + fees, saved: 42 - fees };
+}
+const fmtT = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+
+/* ---------- Navigation and render ---------- */
+function paint(name) { const el = $('#s-' + name); el.innerHTML = R[name](); }
+function go(name) {
+  S.screen = name; $$('.screen').forEach(s => s.classList.toggle('active', s.id === 's-' + name)); paint(name);
+  $$('#tabbar button').forEach(b => b.setAttribute('aria-current', b.dataset.go === (name === 'snap' ? 'track' : name) ? 'page' : 'false'));
+  $$('#walk button').forEach(b => b.setAttribute('aria-current', b.dataset.go === name ? 'step' : 'false'));
+  $('#screens').scrollTop = 0;
+}
+const refresh = () => paint(S.screen);
+
+async function loadRestaurants() { S.restaurants = await MCP.call('food.search_restaurants', { gate: S.gate, radius_km: full() ? 3.5 : 1.5 }); if (!S.restaurants.find(r => r.id === S.rest)) S.rest = S.restaurants[0].id; if (S.screen === 'lobby') refresh(); }
+async function loadProducts() { if (S.products.length) return; S.products = await MCP.call('instamart.search_products', { query: 'campus essentials' }); }
+
+/* ---------- Actions ---------- */
+async function act(a, id) {
+  if (a === 'win') { S.win = id; refresh(); }
+  else if (a === 'rest') { S.rest = id; S.qty = {}; S.qty[rest().items[0].id] = 1; refresh(); }
+  else if (a === 'join') { if (S.joined) return; await MCP.call('campus.join_batch', { gate: S.gate, window: S.win }); S.joined = true; S.members = 5; toast('Batch full. Fees waived for this drop.'); await loadRestaurants(); refresh(); }
+  else if (a === 'inc') { S.qty[id] = (S.qty[id] || 0) + 1; refresh(); }
+  else if (a === 'dec') { S.qty[id] = Math.max(0, (S.qty[id] || 0) - 1); refresh(); }
+  else if (a === 'addon') { if (S.addons.includes(id)) S.addons = S.addons.filter(x => x !== id); else if (S.addons.length >= 2) { toast('Max 2 add-ons per drop.'); return; } else S.addons.push(id); refresh(); }
+  else if (a === 'order') { S.ordered = true; S.stage = 0; const per = S.addons.map(i => S.products.find(p => p.id === i)?.name).filter(Boolean); await MCP.call('freshshield.verify', { items: per }); S.events = S.events.length ? S.events : await MCP.call('scenes.list_events', { gate: S.gate }); go('track'); startStages(); }
+  else if (a === 'save') { S.saved.push(id); S.scenesOpen = true; toast('Scenes pass saved to your account.'); refresh(); }
+  else if (a === 'pass') { S.pass = !S.pass; refresh(); toast(S.pass ? 'Flex Pass active.' : 'Flex Pass cancelled.'); }
+  else if (a === 'sample') { const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d'); g.fillStyle = '#E9DCC8'; g.fillRect(0, 0, 320, 240); g.fillStyle = '#8A6E4B'; g.beginPath(); g.arc(160, 120, 70, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '16px sans-serif'; g.fillText('SAMPLE PROOF: curd past expiry', 40, 225); const blob = await new Promise(r => c.toBlob(r)); await submitSnap(blob); }
+}
+async function submitSnap(blob) {
+  const hash = await hashBlob(blob);
+  if (S.hashes.includes(hash)) { S.snap = { ok: false, msg: `Duplicate photo blocked (hash ${hash}). Use a new photo of the actual item.` }; }
+  else if (S.refunds >= 2) { S.snap = { ok: false, msg: 'Monthly proof-snap limit reached (2). Support will review this one.' }; }
+  else { const r = await MCP.call('freshshield.proof_refund', { photo_hash: hash }); S.hashes.push(hash); S.refunds++; S.snap = { ok: true, msg: `Instant credit: <code>${r.code}</code> adds ${money(r.credit)} to your next order. Photo hash ${hash} stored to stop reuse.` }; }
+  refresh();
+}
+async function hashBlob(blob) {
+  try { const d = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()); return [...new Uint8Array(d)].slice(0, 6).map(b => b.toString(16).padStart(2, '0')).join(''); }
+  catch (e) { return 'f' + blob.size.toString(16); }
+}
+function startStages() { clearInterval(stageTimer); stageTimer = setInterval(async () => { if (S.stage >= 4) { clearInterval(stageTimer); return; } S.stage++; await MCP.call('order.track', { stage: S.stage }); if (S.screen === 'track') refresh(); }, demoOn ? 2200 : 4000); }
+
+/* ---------- Judge panel ---------- */
+const STEPS = [['lobby', 'SquadDrop lobby', 'Join the group to unlock batching'], ['cart', 'Checkout shelf', '1-tap same-rider Instamart'], ['track', 'Tracking and Scenes', 'FreshShield plus event passes'], ['snap', 'Proof-snap refund', 'Instant credit with fraud guard'], ['pass', 'Flex Pass', '₹49 a month']];
+$('#walk').innerHTML = STEPS.map(s => `<button type="button" data-go="${s[0]}"><b>${s[1]}</b><small>${s[2]}</small></button>`).join('');
+function econ() {
+  const n = +$('#batch').value, att = +$('#attach').value; const c = cost(n); const save = (SOLO - c) / SOLO * 100;
+  $('#batchOut').textContent = n; $('#attachOut').textContent = att + '%';
+  $('#kpis').innerHTML = `<div class="kpi"><b>${money(c)}</b><small>delivery cost per order (solo ₹55)</small></div><div class="kpi good"><b>${Math.round(save)}%</b><small>lower than a solo trip</small></div><div class="kpi good"><b>${money((SOLO - c) * 100)}</b><small>saved per 100 orders</small></div><div class="kpi"><b>${money(ADDON * att / 100)}</b><small>add-on revenue per order</small></div>`;
+  let svg = '<line x1="14" y1="124" x2="326" y2="124"/>';
+  for (let i = 1; i <= 8; i++) { const h = cost(i) / SOLO * 96, x = 20 + (i - 1) * 38, sel = i === n; svg += `<rect class="bar ${sel ? 'sel' : ''}" x="${x}" y="${124 - h}" width="28" height="${h}" rx="4"/><text class="${sel ? 'sel' : ''}" x="${x + 14}" y="${118 - h}" text-anchor="middle">${money(cost(i))}</text><text class="${sel ? 'sel' : ''}" x="${x + 14}" y="142" text-anchor="middle">${i}</text>`; }
+  $('#chart').innerHTML = svg + '<text x="170" y="157" text-anchor="middle">orders per batch</text>';
+}
+$('#batch').addEventListener('input', econ); $('#attach').addEventListener('input', econ);
+
+/* ---------- Events ---------- */
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]'); if (g) { if (demoOn && e.isTrusted) stopDemo(); go(g.dataset.go); return; }
+  const a = e.target.closest('[data-act]'); if (a) { if (demoOn && e.isTrusted) stopDemo(); act(a.dataset.act, a.dataset.id); }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'gate') { S.gate = +e.target.value; loadRestaurants(); }
+  if (e.target.id === 'file' && e.target.files[0]) submitSnap(e.target.files[0]);
+});
+document.addEventListener('toggle', e => { if (e.target.id === 'scenes') S.scenesOpen = e.target.open; }, true);
+$('#resetBtn').addEventListener('click', () => { stopDemo(); reset(); });
+function reset() { clearInterval(stageTimer); S = fresh(); go('lobby'); loadRestaurants(); loadProducts(); caption('Reset.', 'Back to 4 of 5 at the gate.'); }
+
+/* ---------- 60-second demo for the video ---------- */
+const DEMO = [
+  [0, () => { reset(); caption('1. The problem at the gate.', 'Four students ordered. A fifth order unlocks batching, so fees can drop to ₹0.'); }],
+  [6000, () => { caption('2. Join the drop.', 'The meter fills to 5 of 5 and farther restaurants unlock.'); act('join'); }],
+  [11000, () => { go('cart'); caption('3. Checkout.', 'The Same Delivery shelf adds Instamart to the same rider and bag, max 2 items.'); }],
+  [15000, () => { act('addon', 'p1'); }],
+  [18000, () => { act('addon', 'p2'); }],
+  [22000, () => { caption('4. Place the order.', 'FreshShield verifies perishables before dispatch.'); act('order'); }],
+  [30000, () => { act('save', 'e1'); caption('5. Scenes on the wait screen.', 'The 20 to 30 minute tracking wait becomes event discovery.'); document.querySelector('#scenes') && (document.querySelector('#scenes').open = true); S.scenesOpen = true; refresh(); }],
+  [37000, () => { go('snap'); caption('6. Something wrong?', 'Snap a photo. No chatbot loop.'); }],
+  [41000, () => { act('sample'); caption('7. Instant credit.', 'SORRY49 applies at once. The photo hash blocks reuse.'); }],
+  [47000, () => { go('pass'); caption('8. Campus Flex Pass.', '₹49 a month ties it together.'); }],
+  [52000, () => { document.querySelector('.sec:nth-of-type(2)')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#batch').value = 5; econ(); caption('9. Why it works.', 'Five orders per rider trip cuts delivery cost from ₹55 to ₹17.'); }],
+  [60000, () => { stopDemo(); caption('Demo finished.', 'Tap Play to run it again.'); }]
+];
+function stopDemo() { demoOn = false; demoTimers.forEach(clearTimeout); demoTimers = []; $('#demoBtn').textContent = 'Play 60-second demo'; }
+$('#demoBtn').addEventListener('click', () => {
+  if (demoOn) { stopDemo(); return; }
+  demoOn = true; $('#demoBtn').textContent = 'Stop demo'; window.scrollTo({ top: 0, behavior: 'smooth' });
+  DEMO.forEach(([t, fn]) => demoTimers.push(setTimeout(() => { if (demoOn) fn(); }, t)));
+});
+
+/* ---------- Boot ---------- */
+tickTimer = setInterval(() => { if (S.secs > 60) S.secs--; const el = $('#cd'); if (el) el.textContent = fmtT(S.secs); }, 1000);
+econ(); go('lobby'); loadRestaurants(); loadProducts();
+window.__campus = { get state() { return S; }, go, act };
+})();
+</script>
+</body>
+</html>
